@@ -1,0 +1,85 @@
+[project]
+# The distribution is "arbol-tree" because "arbol" is taken on PyPI by an
+# unrelated package. The import name and the console script stay "arbol".
+name = "arbol-tree"
+version = "0.1.0"
+description = "Draw tree structures in the terminal, from a directory, a JSON file, or a Python dict."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "flapjackstan" }]
+keywords = ["tree", "terminal", "cli", "directory", "json", "visualization"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Utilities",
+    "Typing :: Typed",
+]
+dependencies = [
+    "rich>=15.0.0",
+    "typer>=0.27.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/flapjackstan/arbol"
+Documentation = "https://flapjackstan.github.io/arbol/"
+Repository = "https://github.com/flapjackstan/arbol"
+Issues = "https://github.com/flapjackstan/arbol/issues"
+
+[project.scripts]
+arbol = "arbol.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "ruff>=0.16.1",
+]
+# Docs tooling only. Kept out of `dev` so a plain `uv sync` stays lean, and out
+# of `dependencies` so none of it ships in the wheel. Pinned below MkDocs 2.0,
+# which is a breaking rewrite that has not landed yet.
+docs = [
+    "mkdocs>=1.6,<2",
+    "mkdocs-material>=9.7,<10",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 90
+# Fixture trees are content to be walked, not source to lint or reformat.
+# Formatting them would rewrite the very files the tests describe.
+exclude = ["tests/data"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle
+    "F",    # pyflakes
+    "I",    # import sorting
+    "UP",   # pyupgrade
+    "B",    # bugbear
+    "SIM",  # simplify
+    "RUF",  # ruff-specific
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Fixture trees under tests/data are content to be walked, not code to lint.
+"tests/data/**" = ["ALL"]
+# Typer declares options as call expressions in argument defaults by design.
+"arbol/cli.py" = ["B008"]
+
+[build-system]
+requires = ["uv-build"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "arbol"
+module-root = ""

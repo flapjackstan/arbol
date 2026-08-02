@@ -1,0 +1,48 @@
+site_name: Arbol
+site_description: Draw tree structures in the terminal, from a directory, a JSON file, or a Python dict.
+site_url: https://flapjackstan.github.io/arbol/
+repo_url: https://github.com/flapjackstan/arbol
+repo_name: flapjackstan/arbol
+edit_uri: edit/main/docs/
+
+# Fail the build on a broken internal link rather than shipping one. The docs
+# and the README link to different things — the README points at repo files
+# like LICENSE, which do not exist inside the built site.
+strict: true
+
+theme:
+  name: material
+  icon:
+    logo: material/file-tree
+    repo: fontawesome/brands/github
+  features:
+    - navigation.instant
+    - navigation.sections
+    - content.code.copy
+    - search.suggest
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+nav:
+  - Home: index.md
+  - Command line: cli.md
+  - Ignore patterns: patterns.md
+  - Python API: api.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.details

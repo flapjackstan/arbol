@@ -1,0 +1,53 @@
+# Builds the MkDocs site and publishes it to GitHub Pages.
+#
+# Before this can work, enable Pages on the repository:
+#   Settings -> Pages -> Build and deployment -> Source: GitHub Actions
+#
+# The site then lands at https://flapjackstan.github.io/arbol/
+name: docs
+
+on:
+  push:
+    branches: [main]
+  # Lets you re-publish from the Actions tab without pushing a commit.
+  workflow_dispatch:
+
+# Read the repo, write the Pages deployment, and mint the OIDC token Pages uses.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never let two deploys race; drop queued runs rather than cancelling a
+# deploy that is already partway through.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      # --strict turns a broken internal link into a failed build rather than
+      # a warning nobody reads.
+      - name: Build the site
+        run: uv run --group docs mkdocs build --strict
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,18 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Built docs site; mkdocs regenerates it, and gh-pages deploys serve from CI
+site/
+
+# Claude Code tooling, kept local and deliberately out of the repo.
+# CLAUDE.md and the slash commands are working notes, not project deliverables.
+CLAUDE.md
+.claude/

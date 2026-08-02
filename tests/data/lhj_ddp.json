@@ -1,0 +1,20 @@
+{
+  "ROOT": "LHJ_DDP",
+  "OB Record Type": {
+    "SYSTEM": "OB_ALL",
+    "UDF": "OB_[DISEASE]"
+  },
+  "DI Record Type": {
+    "SYSTEM": [
+      "SYSTEM_TAB_EXPORT",
+      "LAB_TAB_EXPORT",
+      "DRUG_SUSCEPTIBILITY_EXTRACT",
+      "CONTACTS_ALL"
+    ],
+    "UDF": [
+      "[DISEASE]",
+      "[DISEASE]_CONTACTS",
+      "CUDF_[DISEASE]"
+    ]
+  }
+}
