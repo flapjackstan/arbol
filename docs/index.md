@@ -55,13 +55,43 @@ unrelated package. The import name and the command are both `arbol`.
 pip install arbol-tree
 ```
 
-!!! note "Not published yet"
+### As a uv tool
 
-    Until the first release, install from a local path instead:
+To get an `arbol` command on your PATH without putting it in any project's
+environment:
 
-    ```bash
-    uvx --from /path/to/arbol arbol .
-    ```
+```bash
+uv tool install arbol-tree
+```
+
+```bash
+arbol . -I '__*__/' -I '.*/'
+```
+
+Upgrade or remove it later with `uv tool upgrade arbol-tree` and
+`uv tool uninstall arbol-tree`.
+
+### Without installing anything
+
+`uvx` fetches, runs, and discards in one step — handy for a one-off, or for
+trying it before committing to an install:
+
+```bash
+uvx --from arbol-tree arbol .
+```
+
+!!! warning "The `--from` is required"
+
+    A bare `uvx arbol` resolves the **unrelated** `arbol` package on PyPI and
+    fails with `Package 'arbol' does not provide any executables`. `uvx`
+    assumes the package name matches the command name; here it does not, which
+    is the whole reason `--from` exists.
+
+Pin a version the same way:
+
+```bash
+uvx --from arbol-tree==0.1.0 arbol .
+```
 
 ## Where to go next
 

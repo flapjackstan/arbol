@@ -55,27 +55,46 @@ unrelated package. The import name and the command are both `arbol`.
 pip install arbol-tree
 ```
 
-It is not published yet, so for now run it from a path. From the project
-directory:
+### As a uv tool
+
+To get an `arbol` command on your PATH without putting it in any project's
+environment:
+
+```bash
+uv tool install arbol-tree
+```
+
+```bash
+arbol . -I '__*__/' -I '.*/'
+```
+
+Upgrade or remove it later with `uv tool upgrade arbol-tree` and
+`uv tool uninstall arbol-tree`.
+
+### Without installing anything
+
+`uvx` fetches, runs, and discards in one step — handy for a one-off, or for
+trying it before committing to an install:
+
+```bash
+uvx --from arbol-tree arbol .
+```
+
+> **The `--from` is required**, and it is not optional boilerplate. A bare
+> `uvx arbol` resolves the **unrelated** `arbol` package on PyPI and fails with
+> `Package 'arbol' does not provide any executables`. `uvx` assumes the package
+> name matches the command name; here it does not.
+
+Pin a version the same way:
+
+```bash
+uvx --from arbol-tree==0.1.0 arbol .
+```
+
+### From a checkout
 
 ```bash
 uv run arbol .
-```
-
-With `uvx`, from anywhere:
-
-```bash
-uvx --from /path/to/arbol arbol .
-```
-
-Or build a wheel and run that:
-
-```bash
-uv build
-```
-
-```bash
-uvx --from ./dist/arbol_tree-0.1.0-py3-none-any.whl arbol .
 ```
 
 ## Command line

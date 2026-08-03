@@ -143,6 +143,43 @@ Then tag the commit that produced it:
 git tag -a v0.1.0 -m "arbol-tree 0.1.0" && git push origin v0.1.0
 ```
 
+## Cut the GitHub release
+
+The tag records *which commit* shipped. The release is the human-facing side of
+it — notes, and downloadable artifacts on the repo's Releases page. Tag first;
+`gh release create` expects the tag to already be pushed.
+
+Attach the same files that went to PyPI, so anyone can verify the two match:
+
+```bash
+gh release create v0.1.0 --title "v0.1.0" --generate-notes dist/*
+```
+
+`--generate-notes` writes the notes from the commits since the previous tag,
+which is why the first release reads thinner than later ones — there is no
+earlier tag to diff against.
+
+To review the notes before they go public, draft it first and publish from the
+web UI once it reads well:
+
+```bash
+gh release create v0.1.0 --title "v0.1.0" --generate-notes --draft dist/*
+```
+
+Write the notes yourself instead with `--notes "..."`, or `--notes-file
+CHANGELOG.md`. Since the tag above is annotated, `--notes-from-tag` reuses the
+message you already wrote for it rather than making you write it twice. For a
+pre-release, add `--prerelease` so it does not show as *Latest*.
+
+Check it landed:
+
+```bash
+gh release view v0.1.0
+```
+
+A release is editable and deletable, unlike a PyPI version — `gh release edit`
+and `gh release delete` both work after the fact. Only PyPI is one-way.
+
 ## Publishing from CI instead
 
 Trusted Publishing lets GitHub Actions upload without a long-lived token stored
