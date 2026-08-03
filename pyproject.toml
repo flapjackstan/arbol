@@ -2,7 +2,7 @@
 # The distribution is "arbol-tree" because "arbol" is taken on PyPI by an
 # unrelated package. The import name and the console script stay "arbol".
 name = "arbol-tree"
-version = "0.1.0"
+version = "0.2.0"
 description = "Draw tree structures in the terminal, from a directory, a JSON file, or a Python dict."
 readme = "README.md"
 requires-python = ">=3.11"

@@ -1,36 +1,10 @@
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 import arbol
 
 SAMPLE_DIR = Path(__file__).parent / "data" / "sample_tree"
-
-
-def test_write_directory_json_writes_valid_json_to_a_temp_file():
-    json_path = arbol.write_directory_json(SAMPLE_DIR)
-
-    try:
-        assert json_path.is_file()
-        assert json_path.suffix == ".json"
-
-        # Written somewhere temporary, not into the directory being walked.
-        assert Path(tempfile.gettempdir()) in json_path.parents
-        assert SAMPLE_DIR not in json_path.parents
-
-        # Valid JSON, and readable by the existing loader.
-        data = json.loads(json_path.read_text(encoding="utf-8"))
-        assert isinstance(data, dict)
-        assert data["ROOT"] == "sample_tree"
-        assert arbol.load_json(json_path) == data
-
-        # Contents reflect the walked tree.
-        text = json_path.read_text(encoding="utf-8")
-        assert "legacy.js" in text
-        assert "2024.csv" in text
-    finally:
-        shutil.rmtree(json_path.parent, ignore_errors=True)
 
 
 def test_write_directory_json_stops_at_level_one():

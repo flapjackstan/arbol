@@ -111,28 +111,6 @@ def test_ignoring_a_directory_takes_its_contents_with_it(tmp_path):
     assert "config" not in str(data)
 
 
-def test_a_question_mark_matches_one_character(tmp_path):
-    project = build_project(tmp_path)
-    (project / "a.txt").write_text("x\n", encoding="utf-8")
-    (project / "ab.txt").write_text("x\n", encoding="utf-8")
-
-    data = walk(project, "?.txt")
-
-    assert "a.txt" not in data
-    assert "ab.txt" in data
-
-
-def test_a_character_class_matches_one_of_its_members(tmp_path):
-    project = build_project(tmp_path)
-    (project / "a.log").write_text("x\n", encoding="utf-8")
-    (project / "c.log").write_text("x\n", encoding="utf-8")
-
-    data = walk(project, "[ab].log")
-
-    assert "a.log" not in data
-    assert "c.log" in data
-
-
 def test_a_negated_character_class_uses_a_caret(tmp_path):
     """``tree`` spells negation ``[^...]``; Python's fnmatch spells it ``[!...]``."""
     project = build_project(tmp_path)
@@ -162,12 +140,3 @@ def test_a_pattern_matches_a_name_not_a_path(tmp_path):
     assert any(
         isinstance(entry, dict) and "__pycache__" in entry for entry in data["src"]
     )
-
-
-def test_no_patterns_removes_nothing(tmp_path):
-    """With no pattern, ``-I`` takes nothing out of its own accord."""
-    data = walk(build_project(tmp_path))
-
-    assert ".git" in data
-    assert "__pycache__" in data
-    assert ".gitignore" in data

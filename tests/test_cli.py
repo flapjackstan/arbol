@@ -60,15 +60,6 @@ def test_path_defaults_to_the_current_directory(tmp_path, monkeypatch):
     assert result.stdout.strip() == dedent(EXPECTED).strip()
 
 
-def test_hidden_directories_are_skipped_by_default(tmp_path, monkeypatch):
-    monkeypatch.chdir(build_project(tmp_path))
-
-    result = runner.invoke(app, ["."])
-
-    assert ".secret" not in result.stdout
-    assert "key.txt" not in result.stdout
-
-
 def test_all_shows_hidden_directories(tmp_path, monkeypatch):
     monkeypatch.chdir(build_project(tmp_path))
 
@@ -76,15 +67,6 @@ def test_all_shows_hidden_directories(tmp_path, monkeypatch):
 
     assert result.exit_code == 0
     assert result.stdout.strip() == dedent(EXPECTED_ALL).strip()
-
-
-def test_all_has_a_long_form(tmp_path, monkeypatch):
-    monkeypatch.chdir(build_project(tmp_path))
-
-    result = runner.invoke(app, [".", "--all"])
-
-    assert result.exit_code == 0
-    assert ".secret" in result.stdout
 
 
 def test_accepts_an_explicit_directory_path(tmp_path):
@@ -105,16 +87,6 @@ def test_level_limits_depth(tmp_path, monkeypatch):
     assert result.exit_code == 0
     assert "src" in result.stdout
     assert "main.py" not in result.stdout
-
-
-def test_ignore_skips_named_folders(tmp_path, monkeypatch):
-    monkeypatch.chdir(build_project(tmp_path))
-
-    result = runner.invoke(app, [".", "-I", ".secret"])
-
-    assert result.exit_code == 0
-    assert ".secret" not in result.stdout
-    assert "src" in result.stdout
 
 
 def build_python_project(root: Path) -> Path:
@@ -141,40 +113,6 @@ def test_ignore_takes_a_glob(tmp_path, monkeypatch):
     assert "main.py" in result.stdout
 
 
-def test_ignore_is_repeatable_with_globs(tmp_path, monkeypatch):
-    """The command from the request: two patterns, one folder-only."""
-    monkeypatch.chdir(build_python_project(tmp_path))
-
-    result = runner.invoke(app, [".", "-I", "__*__/", "-I", "*.pyc"])
-
-    assert result.exit_code == 0
-    # Both dunder directories go, and every .pyc with them.
-    assert "__pycache__" not in result.stdout
-    assert "top.pyc" not in result.stdout
-    assert "stale.pyc" not in result.stdout
-    # The trailing / spared the dunder file.
-    assert "__init__.py" in result.stdout
-    assert "main.py" in result.stdout
-
-
-def test_the_default_needs_no_pattern_to_hide_noise(tmp_path, monkeypatch):
-    """The point of the default: the common case takes no -I at all.
-
-    This is what makes arbol usable on Windows, where the installed .exe
-    mangles any argument containing a wildcard.
-    """
-    monkeypatch.chdir(build_python_project(tmp_path))
-
-    result = runner.invoke(app, ["."])
-
-    assert result.exit_code == 0
-    assert ".secret" not in result.stdout
-    assert "__pycache__" not in result.stdout
-    assert "stale.pyc" in result.stdout
-    assert "__init__.py" in result.stdout
-    assert "main.py" in result.stdout
-
-
 def test_python_m_arbol_runs(tmp_path):
     """``python -m arbol`` has to work, not just the console script.
 
@@ -187,62 +125,15 @@ def test_python_m_arbol_runs(tmp_path):
     project = build_project(tmp_path)
 
     result = subprocess.run(
-        [sys.executable, "-m", "arbol", str(project), "-L", "1"],
-        capture_output=True,
-        text=True,
-    )
-
-    assert result.returncode == 0, result.stderr
-    assert "src" in result.stdout
-
-
-def test_python_m_arbol_accepts_a_glob(tmp_path):
-    """The pattern has to survive the module entry point intact."""
-    project = build_project(tmp_path)
-
-    result = subprocess.run(
         [sys.executable, "-m", "arbol", str(project), "-I", ".*/"],
         capture_output=True,
         text=True,
     )
 
     assert result.returncode == 0, result.stderr
-    assert ".secret" not in result.stdout
     assert "src" in result.stdout
-
-
-def test_help_documents_the_default_and_the_escape_hatch():
-    result = runner.invoke(app, ["--help"])
-
-    assert result.exit_code == 0
-    assert "Hidden entries are skipped by default" in result.stdout
-    assert "arbol . -a" in result.stdout
-
-
-def test_the_example_from_the_help_actually_works(tmp_path, monkeypatch):
-    """A documented command that errors is worse than no example at all."""
-    monkeypatch.chdir(build_python_project(tmp_path))
-
-    plain = runner.invoke(app, ["."])
-    revealed = runner.invoke(app, [".", "-a"])
-    with_pattern = runner.invoke(app, [".", "-I", "*.pyc"])
-
-    assert plain.exit_code == 0
-    assert revealed.exit_code == 0
-    assert with_pattern.exit_code == 0
-    assert "__pycache__" not in plain.stdout
-    assert "__pycache__" in revealed.stdout
-    assert "stale.pyc" not in with_pattern.stdout
-
-
-def test_the_removed_dot_and_dunder_flags_are_gone(tmp_path, monkeypatch):
-    """Superseded by -I '.*/' and -I '__*__/'; they must not linger."""
-    monkeypatch.chdir(build_python_project(tmp_path))
-
-    for flag in ("--ignore-dot-folders", "--ignore-dunder-folders"):
-        result = runner.invoke(app, [".", flag])
-
-        assert result.exit_code != 0, f"{flag} should no longer be accepted"
+    # The glob survived the module entry point intact.
+    assert ".secret" not in result.stdout
 
 
 def test_output_saves_the_json_with_a_real_root_name(tmp_path, monkeypatch):

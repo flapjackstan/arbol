@@ -109,11 +109,13 @@ No file, no CLI — import it and pass the dict:
 ```python
 import arbol
 
-arbol.print_tree({
-    "ROOT": "Acme Corp",
-    "Engineering": {"Backend": ["api", "workers"], "Frontend": ["web", "mobile"]},
-    "Operations": {"Support": "tier-1"},
-})
+arbol.print_tree(
+    {
+        "ROOT": "Acme Corp",
+        "Engineering": {"Backend": ["api", "workers"], "Frontend": ["web", "mobile"]},
+        "Operations": {"Support": "tier-1"},
+    }
+)
 ```
 
 Same output as above. Use `arbol.render(...)` instead to get it back as a

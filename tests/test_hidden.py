@@ -30,18 +30,16 @@ def build_project(root: Path) -> Path:
     return project
 
 
-def test_dot_folders_are_hidden_by_default(tmp_path):
+def test_dot_entries_are_hidden_by_default(tmp_path):
+    """Full ``tree`` parity: the rule is a leading dot, whatever the entry is."""
     data = arbol.walk_directory(build_project(tmp_path))
 
+    # Folders, and everything beneath them.
     assert ".git" not in data
     assert "config" not in str(data)
     assert not any(isinstance(entry, dict) and ".cache" in entry for entry in data["src"])
 
-
-def test_dot_files_are_hidden_by_default(tmp_path):
-    """Full ``tree`` parity: the rule is about a leading dot, not about type."""
-    data = arbol.walk_directory(build_project(tmp_path))
-
+    # Files too.
     assert ".gitignore" not in data
     assert ".env" not in data["src"]
 

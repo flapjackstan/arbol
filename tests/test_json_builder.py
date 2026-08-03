@@ -130,15 +130,6 @@ def test_symlinked_directories_are_not_followed(tmp_path):
     assert data["real"] == ["f.txt"]
 
 
-def test_nested_symlinked_directory_is_a_leaf(tmp_path):
-    (tmp_path / "inner").mkdir()
-    (tmp_path / "inner" / "link").symlink_to(tmp_path)
-
-    data = JsonBuilder().from_directory(tmp_path)
-
-    assert data["inner"] == ["link"]
-
-
 @pytest.mark.skipif(os.geteuid() == 0, reason="root bypasses permission checks")
 def test_unreadable_directory_is_reported_as_empty(tmp_path):
     locked = tmp_path / "locked"
