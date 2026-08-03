@@ -58,8 +58,44 @@ than assumed:
 - **Negation uses a caret.** `[^abc]`, in `tree`'s spelling, not the `[!abc]`
   that Python's `fnmatch` uses. Arbol accepts the `tree` form.
 
-## No `-a` equivalent
+## Windows: use `python -m arbol` for globs
 
-Arbol shows every entry by default, so its baseline is `tree -a`. There is no
-flag to hide hidden entries, because `-I '.*'` already says it — and `-I '.*/'`
-says the narrower version.
+Most of the time you will not hit this, because the default rule already hides
+dot names and dunder folders and needs no pattern at all. It bites only when
+you pass `-I` with a wildcard in it.
+
+The `arbol.exe` that `uv tool install` and `pip` put on your PATH **expands
+wildcards before Python runs**. A pattern like `*.pyc` arrives already turned
+into the files it matched, and the command fails:
+
+```text
+Error: Got unexpected extra argument(s) (main.pyc stale.pyc)
+```
+
+Quoting does not help — not single, not double, not PowerShell's `--%`, which
+passes the quote characters through as literal text and leaves you with a
+pattern that silently matches nothing. The expansion happens below the shell.
+
+Run the module through the interpreter instead, which does no expansion:
+
+```powershell
+python -m arbol . -I '*.pyc'
+```
+
+If arbol is installed as a uv tool rather than in the current project:
+
+```powershell
+uv run --with arbol-tree python -m arbol . -I '*.pyc'
+```
+
+Patterns without wildcards are unaffected — there is nothing to expand — so
+`arbol . -I node_modules` works from the console script as usual.
+
+## Relationship to the default rule
+
+Patterns are applied *on top of* what is already hidden, and they still apply
+when `-a` is given. So `-a -I '.*'` is a roundabout way of hiding dot entries
+again, and `-I` is really for what the default does not cover: build output,
+vendored trees, and anything else noisy that is not a dot or dunder name.
+
+See [the CLI page](cli.md) for what the default hides.

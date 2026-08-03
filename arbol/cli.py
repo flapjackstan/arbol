@@ -36,6 +36,12 @@ def main(
         "-L",
         help="Maximum display depth. Counts levels below the root.",
     ),
+    show_all: bool = typer.Option(
+        False,
+        "--all",
+        "-a",
+        help="Show hidden entries: dot names, and dunder folders like __pycache__.",
+    ),
     ignore: list[str] | None = typer.Option(
         None,
         "--ignore",
@@ -66,14 +72,15 @@ def main(
     PATH is a directory to walk, or a JSON file holding any tree-shaped data —
     it does not have to describe a filesystem.
 
-    Walking a directory includes everything by default: hidden entries and all
-    depths.
+    Hidden entries are skipped by default — dot names, and dunder folders like
+    __pycache__. Pass -a to show them.
 
-    Example, skipping every __pycache__ and every dot folder while keeping the
-    files named like them:
+    Example, keeping build residue out but showing everything else:
 
     \b
-        arbol . -I '__*__/' -I '.*/'
+        arbol .          # the usual case, no pattern needed
+        arbol . -a       # including hidden entries
+        arbol . -I '*.pyc'   # plus a pattern of your own
     """
     if path.is_dir():
         _draw_directory(
@@ -81,6 +88,7 @@ def main(
             level=level,
             ignore=ignore,
             output=output,
+            show_all=show_all,
         )
     elif path.is_file():
         _draw_json_file(
@@ -88,6 +96,7 @@ def main(
             level=level,
             ignore=ignore,
             output=output,
+            show_all=show_all,
         )
     else:
         typer.echo(f"arbol: {path}: No such file or directory", err=True)
@@ -99,10 +108,11 @@ def _draw_directory(
     level: int | None,
     ignore: list[str] | None,
     output: Path | None,
+    show_all: bool,
 ) -> None:
     """Walk a directory, write it as JSON, and draw the result."""
     try:
-        builder = JsonBuilder(ignore_patterns=ignore, level=level)
+        builder = JsonBuilder(ignore_patterns=ignore, level=level, show_all=show_all)
     except ValueError as error:
         typer.echo(f"arbol: {error}", err=True)
         raise typer.Exit(code=1) from error
@@ -124,6 +134,7 @@ def _draw_json_file(
     level: int | None,
     ignore: list[str] | None,
     output: Path | None,
+    show_all: bool,
 ) -> None:
     """Draw a JSON file's tree data as it stands.
 
@@ -134,6 +145,7 @@ def _draw_json_file(
     walk_options = (
         ("--level", level is not None),
         ("--ignore", bool(ignore)),
+        ("--all", show_all),
         ("--output", output is not None),
     )
     unsupported = [name for name, given in walk_options if given]

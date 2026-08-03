@@ -32,7 +32,13 @@ def build_project(root: Path) -> Path:
 
 
 def walk(project: Path, *patterns: str) -> dict:
-    return arbol.walk_directory(project, ignore_patterns=list(patterns))
+    """Walk with ``show_all``, so only ``-I`` decides what is missing.
+
+    Dot and dunder entries are hidden by default now, which would mask what
+    these tests are actually checking — a pattern would appear to work even if
+    ``_matches`` did nothing. ``tests/test_hidden.py`` covers the default rule.
+    """
+    return arbol.walk_directory(project, ignore_patterns=list(patterns), show_all=True)
 
 
 def test_a_glob_matches_files_at_any_depth(tmp_path):
@@ -158,8 +164,8 @@ def test_a_pattern_matches_a_name_not_a_path(tmp_path):
     )
 
 
-def test_no_patterns_shows_everything(tmp_path):
-    """The default is unchanged: nothing is hidden unless a pattern says so."""
+def test_no_patterns_removes_nothing(tmp_path):
+    """With no pattern, ``-I`` takes nothing out of its own accord."""
     data = walk(build_project(tmp_path))
 
     assert ".git" in data

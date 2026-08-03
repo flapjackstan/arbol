@@ -1,12 +1,7 @@
 # Arbol
 
-Draw tree structures in the terminal, in the style of the Linux `tree` command.
-
-Arbol has three input sources, all drawn by the same renderer:
-
-1. A Python dictionary passed in directly
-2. A JSON file read from disk — filesystem-shaped or not
-3. A filesystem directory walked recursively
+Draw tree structures in the terminal, in the style of the Linux `tree` command
+— on Windows, macOS and Linux, with the same commands everywhere.
 
 ```console
 $ arbol tests/data/sample_tree -I 'datasets|assets|suite|scripts' -L 3
@@ -28,23 +23,101 @@ tests/data/sample_tree
 │   │   └── importer.py
 │   └── __init__.py
 ├── vendor
-│   ├── .hidden
-│   │   ├── .DS_Store
-│   │   ├── .swp
-│   │   ├── build.log
-│   │   ├── cache.tmp
-│   │   ├── notes.txt.bak
-│   │   ├── session.lock
-│   │   └── Thumbs.db
 │   ├── bundle.min.css
 │   └── legacy.js
-├── .env.example
 ├── config.yaml
 └── README.md
 ```
 
-Hidden entries show by default — `.hidden/` and `.env.example` are there
-without asking. Directories sort before files, then case-insensitively.
+Hidden entries are skipped by default — no `.hidden/`, no `.env.example`, no
+`__pycache__/`. Pass `-a` to see them. Directories sort before files, then
+case-insensitively.
+
+## What it's for
+
+Four uses, one renderer behind all of them.
+
+### 1. `tree`, the same on every platform
+
+`tree` is a Linux tool. Getting it on Windows means Chocolatey, WSL, or Git
+Bash, and the flags differ once you do. Arbol is a Python package, so it
+installs the same way everywhere and takes the same commands everywhere:
+
+```bash
+arbol .
+```
+
+```bash
+arbol . -a -L 2
+```
+
+Output matches GNU `tree` — with `-a`, byte-identical to `tree -a --dirsfirst`
+apart from the summary footer. Flag names follow `tree`'s, so `-L`, `-I` and
+`-a` mean what you already expect.
+
+### 2. Save the structure, edit it, draw it again
+
+`-o` writes the walk to JSON. Edit that file however you like, then point arbol
+back at it:
+
+```bash
+arbol . -o tree.json
+```
+
+```bash
+arbol tree.json
+```
+
+Useful for proposing a layout before building it — add the directories you
+*plan* to add, delete what you plan to remove, and render the result. The
+edited file goes through exactly the same renderer as a real walk, so what you
+see is what a finished tree would look like.
+
+### 3. Draw a tree you wrote yourself
+
+The JSON needs no filesystem behind it. Any nesting of objects, arrays and
+strings draws, so you can describe an org, a schema, a taxonomy — anything
+tree-shaped:
+
+```json
+{
+  "ROOT": "Acme Corp",
+  "Engineering": {"Backend": ["api", "workers"], "Frontend": ["web", "mobile"]},
+  "Operations": {"Support": "tier-1"}
+}
+```
+
+```console
+$ arbol acme.json
+Acme Corp
+├── Engineering
+│   ├── Backend
+│   │   ├── api
+│   │   └── workers
+│   └── Frontend
+│       ├── web
+│       └── mobile
+└── Operations
+    └── Support
+        └── tier-1
+```
+
+### 4. Draw a Python dict directly
+
+No file, no CLI — import it and pass the dict:
+
+```python
+import arbol
+
+arbol.print_tree({
+    "ROOT": "Acme Corp",
+    "Engineering": {"Backend": ["api", "workers"], "Frontend": ["web", "mobile"]},
+    "Operations": {"Support": "tier-1"},
+})
+```
+
+Same output as above. Use `arbol.render(...)` instead to get it back as a
+string — useful for logs, tests, or writing into a report.
 
 ## Installing
 
@@ -65,7 +138,7 @@ uv tool install arbol-tree
 ```
 
 ```bash
-arbol . -I '__*__/' -I '.*/'
+arbol .
 ```
 
 Upgrade or remove it later with `uv tool upgrade arbol-tree` and
@@ -108,14 +181,30 @@ current directory. Arbol works out which it is; there is no mode flag.
 
 | Option | Description |
 | --- | --- |
+| `-a`, `--all` | Show hidden entries: dot names, and dunder folders |
 | `-L`, `--level` | Maximum display depth, counting levels below the root |
 | `-I`, `--ignore` | Wildcard pattern to skip, at any depth. Repeatable |
 | `-o`, `--output` | Save the intermediate JSON here instead of a temporary file |
 | `-V`, `--version` | Show the version and exit |
 
-Walking a directory includes **everything** by default — hidden entries and all
-depths. That differs from `tree`, which hides dotfiles unless given `-a`. In a
-repository, expect `.git` to show up.
+### What is hidden by default
+
+Two rules, so the common case needs no flags at all:
+
+- **anything starting with a dot** — `.git/`, `.venv/`, `.gitignore`,
+  `.env` — files and folders alike, exactly as `tree` behaves without `-a`
+- **dunder folders** — `__pycache__/`, `__snapshots__/` — build residue rather
+  than content. Dunder *files* like `__init__.py` are source, and stay
+
+`tree` does not have that second rule; it is the one place arbol's default
+deliberately goes further. `-a` turns both off:
+
+```bash
+arbol . -a
+```
+
+With `-a`, arbol's output is byte-identical to `tree -a --dirsfirst` apart from
+the summary footer.
 
 ### Ignore patterns
 
@@ -132,64 +221,61 @@ as in `tree`.
 | <code>&#124;</code> | Either alternate |
 | trailing `/` | Restricts the pattern to directories |
 
-The trailing slash is the useful one: it is the difference between hiding a
-folder and hiding everything that shares its naming convention.
+`-I` is for what the default does not already cover — build output, vendored
+trees, anything noisy that is not hidden:
 
 ```bash
-uv run arbol . -I '__*__/' -I '*.pyc'
+arbol . -I '*.pyc' -I node_modules
 ```
 
-That drops every `__pycache__` folder and every stray `.pyc`, while keeping
-`__init__.py` — the slash confined the first pattern to directories, and the
-second names files. Ignoring a directory ignores everything beneath it.
+The trailing slash is the subtle one: it is the difference between hiding a
+folder and hiding everything that shares its naming convention. Ignoring a
+directory ignores everything beneath it.
 
 `-I` is repeatable, and `|` does the same job inside a single pattern:
 
 ```bash
-uv run arbol . -I '.*/|__*__/|node_modules'
+arbol . -I '*.pyc|node_modules|dist'
 ```
 
 Matching is case-sensitive, as in `tree` without `--ignore-case`.
 
+> **On Windows, use `python -m arbol` when passing a wildcard.** The installed
+> `arbol.exe` expands wildcards before Python runs, so `-I '*.pyc'` arrives as
+> the list of files it matched and the command fails with
+> `Got unexpected extra argument(s)`. Quoting does not help; the expansion
+> happens below the shell. Plain `arbol .` is unaffected — the default rule
+> needs no pattern — and so are patterns without wildcards, like
+> `-I node_modules`.
+
 The walk options describe a walk, so passing them alongside a JSON file is an
 error rather than a silent no-op.
 
-### Drawing a JSON file
+### The JSON format
 
-A JSON document needs no filesystem structure. Any nesting of objects, arrays
-and strings draws:
+Both the saved-and-edited case and the hand-written case use one format —
+objects, arrays and strings, nothing else. `ROOT` names the root node and is
+not drawn as a branch. Everything else follows three rules: an object
+contributes one branch per key, an array contributes one child per item, and
+anything else becomes a leaf.
 
-```json
-{
-  "ROOT": "Acme Corp",
-  "Engineering": {"Backend": ["api", "workers"], "Frontend": ["web", "mobile"]},
-  "Operations": {"Support": "tier-1"}
-}
-```
+For a walked directory that means:
 
-```
-Acme Corp
-├── Engineering
-│   ├── Backend
-│   │   ├── api
-│   │   └── workers
-│   └── Frontend
-│       ├── web
-│       └── mobile
-└── Operations
-    └── Support
-        └── tier-1
-```
+- a **directory** is a list of entries
+- a **file** is a string in that list
+- a **subdirectory** is a single-key dict, `{"name": [...]}`
 
-The `ROOT` key names the root node and is not drawn as a branch. Everything
-else follows three rules: an object contributes one branch per key, an array
-contributes one child per item, and anything else becomes a leaf.
+One quirk when hand-editing: **top-level entries are keys, deeper ones are
+not.** A top-level file is written `"README.md": []` — an empty list renders as
+a leaf — while a nested file is a plain string inside its parent's list. Files
+have two representations depending on depth.
 
-Saving the JSON from a directory walk and drawing it back round-trips:
+Two things to know about saving:
 
-```bash
-uv run arbol . -o tree.json && uv run arbol tree.json
-```
+- the file holds **what was walked**, so hidden entries are absent unless you
+  save with `-a`
+- `ROOT` records the real directory name, not the path you typed —
+  `arbol . -o tree.json` displays `.` but writes `"ROOT": "myproject"`
 
 ## Python API
 
@@ -227,8 +313,8 @@ there for you to clean up. Pass `output_path` to save it somewhere real.
   order as `tree --dirsfirst`.
 - `ignore_patterns` matches names at any depth, never paths, and applies to
   files and directories alike unless a trailing `/` narrows it.
-- Nothing is hidden unless a pattern says so. There is no `-a`, because the
-  default already shows every entry.
+- Dot names and dunder folders are hidden unless `-a` is given. `-I` patterns
+  apply on top, and still apply with `-a`.
 
 ## Development
 

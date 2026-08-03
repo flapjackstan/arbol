@@ -105,9 +105,12 @@ def test_write_directory_json_rejects_a_level_below_one():
 def test_write_directory_json_applies_patterns_on_the_write_path():
     """The glob has to survive the walk-to-JSON step, not just ``walk_directory``.
 
-    ``.*/`` is folder-only, so the ``.env.example`` dotfile stays behind.
+    ``show_all`` so the pattern is the only thing removing anything; ``.*/`` is
+    folder-only, so the ``.env.example`` dotfile stays behind.
     """
-    json_path = arbol.write_directory_json(SAMPLE_DIR, ignore_patterns=[".*/"])
+    json_path = arbol.write_directory_json(
+        SAMPLE_DIR, ignore_patterns=[".*/"], show_all=True
+    )
 
     try:
         text = json_path.read_text(encoding="utf-8")
@@ -120,10 +123,21 @@ def test_write_directory_json_applies_patterns_on_the_write_path():
         shutil.rmtree(json_path.parent, ignore_errors=True)
 
 
-def test_walk_directory_shows_everything_by_default():
+def test_walk_directory_hides_dot_entries_by_default():
     data = arbol.walk_directory(SAMPLE_DIR)
 
+    assert not any(
+        isinstance(entry, dict) and ".hidden" in entry for entry in data["vendor"]
+    )
+    assert ".env.example" not in data
+    assert "legacy.js" in data["vendor"]
+
+
+def test_show_all_restores_them():
+    data = arbol.walk_directory(SAMPLE_DIR, show_all=True)
+
     assert any(isinstance(entry, dict) and ".hidden" in entry for entry in data["vendor"])
+    assert ".env.example" in data
 
 
 def test_write_directory_json_omits_ignored_folders():

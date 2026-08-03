@@ -1,16 +1,79 @@
 # Releasing
 
-How to get a version of `arbol-tree` onto PyPI, rehearsing on TestPyPI first.
-
 **A version number on PyPI can never be reused**, even after deleting the
-release. If `0.1.0` goes up broken, the fix ships as `0.1.1`. That asymmetry is
-the reason for the TestPyPI rehearsal — it is the only way to see the real
-rendered project page before the decision is permanent.
+release. If `0.2.0` goes up broken, the fix ships as `0.2.1`. Everything below
+is shaped by that asymmetry.
 
 The distribution is **`arbol-tree`**; the import name and command are `arbol`.
 `arbol` on PyPI is an unrelated package.
 
-## One-time setup
+## The normal path: push a tag
+
+`.github/workflows/release.yml` does the release. Bump, commit, tag:
+
+```bash
+uv version --bump minor
+```
+
+```bash
+git commit -am "release 0.2.0" && git push
+```
+
+```bash
+git tag -a v0.2.0 -m "arbol-tree 0.2.0" && git push origin v0.2.0
+```
+
+The tag push runs four jobs in order, each gating the next:
+
+1. **test** — the suite plus ruff on 3.11, 3.12, 3.13 and 3.14
+2. **build** — checks the tag matches `pyproject.toml`, then `uv build` and
+   `twine check`
+3. **publish** — uploads to PyPI over Trusted Publishing
+4. **github-release** — `gh release create` with the artifacts attached
+
+Nothing reaches PyPI unless every test passes, and a tag that disagrees with
+the project version fails the build rather than publishing something nobody
+asked for.
+
+The version bump and the tag stay manual on purpose. Those are the decisions;
+everything after them is mechanical.
+
+### One-time setup for it
+
+Add the Trusted Publisher at **pypi.org → arbol-tree → Manage → Publishing**:
+
+| Field | Value |
+| --- | --- |
+| Owner | `flapjackstan` |
+| Repository | `arbol` |
+| Workflow name | `release.yml` |
+| Environment | `pypi` |
+
+That is what lets the workflow authenticate with a short-lived OIDC token
+instead of an API token kept as a repository secret — nothing long-lived exists
+to leak, and there is nothing to rotate.
+
+Optionally add required reviewers to the `pypi` environment under
+**Settings → Environments**. The run then pauses before the upload and waits for
+your approval — a last look while the decision is still reversible.
+
+### When it fails
+
+- **Tests fail** — nothing was published; fix, delete the tag
+  (`git push --delete origin v0.2.0`), and tag again.
+- **Tag/version mismatch** — the build job says so explicitly. Same fix.
+- **Publish fails on authentication** — the Trusted Publisher entry does not
+  match. All four fields above are exact, including the environment name.
+- **Publish succeeded but a later job failed** — the PyPI upload is done and
+  permanent. Do not re-tag; finish by hand with `gh release create`.
+
+## Doing it by hand
+
+Still worth knowing: this is the path for a first release of a new
+distribution, for rehearsing packaging changes on TestPyPI, and for finishing a
+release whose automation broke partway.
+
+### One-time setup
 
 1. A PyPI account, and a separate **TestPyPI** account — they are different
    sites with separate registrations and separate tokens.
@@ -22,10 +85,10 @@ The distribution is **`arbol-tree`**; the import name and command are `arbol`.
    not there yet to scope against.
 
 Tokens are passwords. Keep them out of the repo and out of your shell history —
-prefer an environment variable read from a password manager, or the
-`--trusted-publishing` route below.
+prefer an environment variable read from a password manager. The automated path
+above needs no token at all, which is the better reason to use it.
 
-## Pre-flight
+### Pre-flight
 
 Everything green, from the project directory:
 
@@ -55,7 +118,7 @@ uv version --bump patch
 Check `[project.urls]` points at a repo that exists. Those links are baked into
 the published metadata and cannot be corrected without a new version.
 
-## Build
+### Build
 
 Always from a clean `dist/`, so a stale artifact from an earlier version cannot
 be uploaded by a glob:
@@ -73,7 +136,7 @@ uvx twine check dist/*
 
 Both files must say `PASSED`.
 
-## Rehearse on TestPyPI
+### Rehearse on TestPyPI
 
 Upload to TestPyPI:
 
@@ -102,7 +165,7 @@ real PyPI, where TestPyPI's copies are stale or missing.
 Then confirm it actually runs, rather than merely installing:
 
 ```bash
-/tmp/arbol-check/bin/arbol . -I '__*__/' -I '.*/'
+/tmp/arbol-check/bin/arbol .
 ```
 
 ```bash
@@ -118,7 +181,7 @@ Finally, open the TestPyPI project page and read it as a stranger would —
 the README renders there exactly as it will on PyPI, and the sidebar links come
 from `[project.urls]`.
 
-## Publish for real
+### Publish for real
 
 Only once the TestPyPI copy installs, runs, and reads correctly:
 
@@ -143,7 +206,7 @@ Then tag the commit that produced it:
 git tag -a v0.1.0 -m "arbol-tree 0.1.0" && git push origin v0.1.0
 ```
 
-## Cut the GitHub release
+### Cut the GitHub release
 
 The tag records *which commit* shipped. The release is the human-facing side of
 it — notes, and downloadable artifacts on the repo's Releases page. Tag first;
@@ -180,12 +243,6 @@ gh release view v0.1.0
 A release is editable and deletable, unlike a PyPI version — `gh release edit`
 and `gh release delete` both work after the fact. Only PyPI is one-way.
 
-## Publishing from CI instead
-
-Trusted Publishing lets GitHub Actions upload without a long-lived token stored
-anywhere. Configure the publisher on PyPI under the project's settings, then
-`uv publish --trusted-publishing always` from a workflow. Worth switching to
-once the repo is on GitHub; the token flow above is the bootstrap.
 
 ## If something is wrong after upload
 

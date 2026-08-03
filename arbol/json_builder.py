@@ -54,8 +54,11 @@ class JsonBuilder:
     each entry's name at any depth; ignoring a directory ignores everything
     beneath it too. See :func:`_matches` for the pattern syntax.
 
-    Nothing is hidden unless a pattern says so — there is no equivalent of
-    ``tree``'s ``-a``, because arbol's default already shows every entry.
+    Hidden entries are skipped by default, as in ``tree``: any name starting
+    with a dot, file or directory alike. Arbol adds one rule ``tree`` does not
+    have — dunder *folders* like ``__pycache__`` are skipped too, being build
+    residue rather than content. Dunder *files* such as ``__init__.py`` are
+    source and are kept. ``show_all`` mirrors ``tree -a`` and reveals all of it.
 
     ``level`` is the maximum display depth, mirroring ``tree -L``. It counts
     levels below the root, so ``level=1`` is the root's own entries. ``None``
@@ -70,6 +73,7 @@ class JsonBuilder:
         indent: int = 2,
         level: int | None = None,
         root_key: str = ROOT_KEY,
+        show_all: bool = False,
     ) -> None:
         if level is not None and level < 1:
             raise ValueError(f"invalid level, must be greater than 0: {level}")
@@ -78,6 +82,7 @@ class JsonBuilder:
         self.indent = indent
         self.level = level
         self.root_key = root_key
+        self.show_all = show_all
 
     def from_directory(self, directory: str | Path) -> dict[str, Any]:
         """Walk ``directory`` into the dict shape the view understands.
@@ -172,14 +177,28 @@ class JsonBuilder:
         return contents
 
     def _is_ignored(self, path: Path) -> bool:
-        """Whether any configured pattern skips ``path``."""
-        if not self.ignore_patterns:
-            return False
-
+        """Whether ``path`` is skipped, by the default rule or by a pattern."""
         is_dir = path.is_dir()
+
+        if not self.show_all and self._is_hidden(path.name, is_dir):
+            return True
+
         return any(
             _matches(path.name, is_dir, pattern) for pattern in self.ignore_patterns
         )
+
+    @staticmethod
+    def _is_hidden(name: str, is_dir: bool) -> bool:
+        """Whether ``name`` is hidden under the default rule.
+
+        A leading dot hides anything, file or directory, which is what ``tree``
+        does without ``-a``. Being wrapped in double underscores hides only
+        directories — ``__pycache__`` is residue, ``__init__.py`` is source. A
+        bare ``__`` has nothing between the wrappers and is not a dunder name.
+        """
+        if name.startswith("."):
+            return True
+        return is_dir and name.startswith("__") and name.endswith("__") and len(name) > 4
 
     def _entries(self, directory: Path) -> Iterator[Path]:
         """Yield the entries of ``directory`` in render order, minus ignored folders.
@@ -220,11 +239,13 @@ def walk_directory(
     directory: str | Path,
     ignore_patterns: Iterable[str] | None = None,
     level: int | None = None,
+    show_all: bool = False,
 ) -> dict[str, Any]:
     """Walk a directory into the dict shape."""
     return JsonBuilder(
         ignore_patterns=ignore_patterns,
         level=level,
+        show_all=show_all,
     ).from_directory(directory)
 
 
@@ -234,11 +255,13 @@ def write_directory_json(
     indent: int = 2,
     level: int | None = None,
     output_path: str | Path | None = None,
+    show_all: bool = False,
 ) -> Path:
     """Walk a directory and write it as JSON, to a temp file unless told otherwise."""
     builder = JsonBuilder(
         ignore_patterns=ignore_patterns,
         indent=indent,
         level=level,
+        show_all=show_all,
     )
     return builder.write_directory(directory, output_path=output_path)

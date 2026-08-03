@@ -1,12 +1,7 @@
 # Arbol
 
-Draw tree structures in the terminal, in the style of the Linux `tree` command.
-
-Arbol has three input sources, all drawn by the same renderer:
-
-1. A Python dictionary passed in directly
-2. A JSON file read from disk — filesystem-shaped or not
-3. A filesystem directory walked recursively
+Draw tree structures in the terminal, in the style of the Linux `tree` command
+— on Windows, macOS and Linux, with the same commands everywhere.
 
 ```console
 $ arbol tests/data/sample_tree -I 'datasets|assets|suite|scripts' -L 3
@@ -28,23 +23,111 @@ tests/data/sample_tree
 │   │   └── importer.py
 │   └── __init__.py
 ├── vendor
-│   ├── .hidden
-│   │   ├── .DS_Store
-│   │   ├── .swp
-│   │   ├── build.log
-│   │   ├── cache.tmp
-│   │   ├── notes.txt.bak
-│   │   ├── session.lock
-│   │   └── Thumbs.db
 │   ├── bundle.min.css
 │   └── legacy.js
-├── .env.example
 ├── config.yaml
 └── README.md
 ```
 
-Hidden entries show by default — `.hidden/` and `.env.example` are there without
-asking. Directories sort before files, then case-insensitively.
+Hidden entries are skipped by default — no `.git/`, no `.venv/`, no
+`__pycache__/`. Pass `-a` to see them. Directories sort before files, then
+case-insensitively.
+
+## What it's for
+
+Four uses, one renderer behind all of them.
+
+### 1. `tree`, the same on every platform
+
+`tree` is a Linux tool. Getting it on Windows means Chocolatey, WSL, or Git
+Bash, and the flags differ once you do. Arbol is a Python package, so it
+installs the same way everywhere and takes the same commands everywhere:
+
+```bash
+arbol .
+```
+
+```bash
+arbol . -a -L 2
+```
+
+Output matches GNU `tree` — with `-a`, byte-identical to `tree -a --dirsfirst`
+apart from the summary footer. Flag names follow `tree`'s, so `-L`, `-I` and
+`-a` mean what you already expect. See [the CLI page](cli.md).
+
+### 2. Save the structure, edit it, draw it again
+
+`-o` writes the walk to JSON. Edit that file however you like, then point arbol
+back at it:
+
+```bash
+arbol . -o tree.json
+```
+
+```bash
+arbol tree.json
+```
+
+Useful for proposing a layout before building it — add the directories you
+*plan* to add, delete what you plan to remove, and render the result. The
+edited file goes through exactly the same renderer as a real walk, so what you
+see is what a finished tree would look like.
+
+!!! tip "Save what you can see"
+
+    The JSON holds what was walked, so hidden entries are not in it unless you
+    save with `-a`:
+
+    ```bash
+    arbol . -a -o tree.json
+    ```
+
+### 3. Draw a tree you wrote yourself
+
+The JSON needs no filesystem behind it. Any nesting of objects, arrays and
+strings draws, so you can describe an org, a schema, a taxonomy — anything
+tree-shaped:
+
+```json
+{
+  "ROOT": "Acme Corp",
+  "Engineering": {"Backend": ["api", "workers"], "Frontend": ["web", "mobile"]},
+  "Operations": {"Support": "tier-1"}
+}
+```
+
+```console
+$ arbol acme.json
+Acme Corp
+├── Engineering
+│   ├── Backend
+│   │   ├── api
+│   │   └── workers
+│   └── Frontend
+│       ├── web
+│       └── mobile
+└── Operations
+    └── Support
+        └── tier-1
+```
+
+### 4. Draw a Python dict directly
+
+No file, no CLI — import it and pass the dict:
+
+```python
+import arbol
+
+arbol.print_tree({
+    "ROOT": "Acme Corp",
+    "Engineering": {"Backend": ["api", "workers"], "Frontend": ["web", "mobile"]},
+    "Operations": {"Support": "tier-1"},
+})
+```
+
+Same output as above. Use `arbol.render(...)` instead to get it back as a
+string — useful for logs, tests, or writing into a report. See
+[the Python API](api.md).
 
 ## Install
 
@@ -65,7 +148,7 @@ uv tool install arbol-tree
 ```
 
 ```bash
-arbol . -I '__*__/' -I '.*/'
+arbol .
 ```
 
 Upgrade or remove it later with `uv tool upgrade arbol-tree` and

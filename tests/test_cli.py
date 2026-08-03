@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 from pathlib import Path
 from textwrap import dedent
 
@@ -11,7 +13,7 @@ runner = CliRunner()
 
 
 def build_project(root: Path) -> Path:
-    """A small tree with a hidden directory, to prove hidden entries show up."""
+    """A small tree with a hidden directory, to exercise the default rule."""
     project = root / "proj"
     (project / "src").mkdir(parents=True)
     (project / ".secret").mkdir(parents=True)
@@ -24,6 +26,13 @@ def build_project(root: Path) -> Path:
 
 
 EXPECTED = """
+.
+├── src
+│   └── main.py
+└── README.md
+"""
+
+EXPECTED_ALL = """
 .
 ├── .secret
 │   └── key.txt
@@ -51,13 +60,31 @@ def test_path_defaults_to_the_current_directory(tmp_path, monkeypatch):
     assert result.stdout.strip() == dedent(EXPECTED).strip()
 
 
-def test_hidden_directories_are_included_by_default(tmp_path, monkeypatch):
+def test_hidden_directories_are_skipped_by_default(tmp_path, monkeypatch):
     monkeypatch.chdir(build_project(tmp_path))
 
     result = runner.invoke(app, ["."])
 
+    assert ".secret" not in result.stdout
+    assert "key.txt" not in result.stdout
+
+
+def test_all_shows_hidden_directories(tmp_path, monkeypatch):
+    monkeypatch.chdir(build_project(tmp_path))
+
+    result = runner.invoke(app, [".", "-a"])
+
+    assert result.exit_code == 0
+    assert result.stdout.strip() == dedent(EXPECTED_ALL).strip()
+
+
+def test_all_has_a_long_form(tmp_path, monkeypatch):
+    monkeypatch.chdir(build_project(tmp_path))
+
+    result = runner.invoke(app, [".", "--all"])
+
+    assert result.exit_code == 0
     assert ".secret" in result.stdout
-    assert "key.txt" in result.stdout
 
 
 def test_accepts_an_explicit_directory_path(tmp_path):
@@ -130,37 +157,82 @@ def test_ignore_is_repeatable_with_globs(tmp_path, monkeypatch):
     assert "main.py" in result.stdout
 
 
-def test_hidden_entries_still_show_without_a_pattern(tmp_path, monkeypatch):
-    """Removing the dot flags did not change the default: everything shows."""
+def test_the_default_needs_no_pattern_to_hide_noise(tmp_path, monkeypatch):
+    """The point of the default: the common case takes no -I at all.
+
+    This is what makes arbol usable on Windows, where the installed .exe
+    mangles any argument containing a wildcard.
+    """
     monkeypatch.chdir(build_python_project(tmp_path))
 
     result = runner.invoke(app, ["."])
 
     assert result.exit_code == 0
-    assert ".secret" in result.stdout
-    assert "__pycache__" in result.stdout
+    assert ".secret" not in result.stdout
+    assert "__pycache__" not in result.stdout
+    assert "stale.pyc" in result.stdout
+    assert "__init__.py" in result.stdout
+    assert "main.py" in result.stdout
 
 
-def test_help_shows_the_ignore_example():
+def test_python_m_arbol_runs(tmp_path):
+    """``python -m arbol`` has to work, not just the console script.
+
+    On Windows the installed ``arbol.exe`` expands wildcards in arguments
+    before Python sees them, so ``-I '.*/'`` arrives as a list of matched
+    directories and the command fails. Running the module through the
+    interpreter bypasses that, and is the only invocation there that can take
+    a glob.
+    """
+    project = build_project(tmp_path)
+
+    result = subprocess.run(
+        [sys.executable, "-m", "arbol", str(project), "-L", "1"],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "src" in result.stdout
+
+
+def test_python_m_arbol_accepts_a_glob(tmp_path):
+    """The pattern has to survive the module entry point intact."""
+    project = build_project(tmp_path)
+
+    result = subprocess.run(
+        [sys.executable, "-m", "arbol", str(project), "-I", ".*/"],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert ".secret" not in result.stdout
+    assert "src" in result.stdout
+
+
+def test_help_documents_the_default_and_the_escape_hatch():
     result = runner.invoke(app, ["--help"])
 
     assert result.exit_code == 0
-    assert "arbol . -I '__*__/' -I '.*/'" in result.stdout
+    assert "Hidden entries are skipped by default" in result.stdout
+    assert "arbol . -a" in result.stdout
 
 
 def test_the_example_from_the_help_actually_works(tmp_path, monkeypatch):
     """A documented command that errors is worse than no example at all."""
     monkeypatch.chdir(build_python_project(tmp_path))
 
-    result = runner.invoke(app, [".", "-I", "__*__/", "-I", ".*/"])
+    plain = runner.invoke(app, ["."])
+    revealed = runner.invoke(app, [".", "-a"])
+    with_pattern = runner.invoke(app, [".", "-I", "*.pyc"])
 
-    assert result.exit_code == 0
-    # Both kinds of folder go.
-    assert "__pycache__" not in result.stdout
-    assert ".secret" not in result.stdout
-    # Both kinds of file named like them stay, which is what the / buys.
-    assert "__init__.py" in result.stdout
-    assert "main.py" in result.stdout
+    assert plain.exit_code == 0
+    assert revealed.exit_code == 0
+    assert with_pattern.exit_code == 0
+    assert "__pycache__" not in plain.stdout
+    assert "__pycache__" in revealed.stdout
+    assert "stale.pyc" not in with_pattern.stdout
 
 
 def test_the_removed_dot_and_dunder_flags_are_gone(tmp_path, monkeypatch):
@@ -238,7 +310,8 @@ def test_json_input_is_labelled_by_its_root_key_not_the_file_path():
 def test_json_written_by_arbol_itself_renders_back(tmp_path):
     project = build_project(tmp_path)
     saved = tmp_path / "saved.json"
-    runner.invoke(app, [str(project), "-o", str(saved)])
+    # -a so the round trip carries a hidden entry, which is the interesting case.
+    runner.invoke(app, [str(project), "-a", "-o", str(saved)])
 
     result = runner.invoke(app, [str(saved)])
 

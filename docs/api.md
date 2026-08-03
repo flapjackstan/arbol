@@ -59,5 +59,7 @@ appears as a branch.
 - `ignore_patterns` matches names at any depth, never paths, and applies to
   files and directories alike unless a trailing `/` narrows it. See
   [Ignore patterns](patterns.md).
+- `show_all=True` is the `-a` flag: it turns off the default hiding of dot
+  names and dunder folders. Patterns still apply on top of it.
 - `render` uses a fixed-width, non-terminal console and right-strips every
   line, so its output is stable and comparable against a literal.
